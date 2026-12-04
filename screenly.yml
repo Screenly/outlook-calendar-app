@@ -29,18 +29,29 @@ settings:
       schema_version: 1
   calendar_mode:
     type: string
-    default_value: schedule
-    title: Calendar Mode
+    default_value: agenda
+    title: Display
     optional: true
     help_text:
       properties:
-        help_text: Select the calendar view mode.
+        help_text: How to show your calendar. Modern shows the current or next
+          event large with what comes after it; next event only suits a small
+          display outside a meeting room. Classic is the original calendar
+          view.
         options:
-          - label: Schedule
+          - label: Modern – next 30 days
+            value: agenda
+          - label: Modern – next 7 days
+            value: agenda_weekly
+          - label: Modern – today only
+            value: agenda_daily
+          - label: Modern – next event only
+            value: agenda_next
+          - label: Classic – schedule
             value: schedule
-          - label: Weekly
+          - label: Classic – weekly
             value: weekly
-          - label: Daily
+          - label: Classic – daily
             value: daily
         type: select
       schema_version: 1

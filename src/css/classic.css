@@ -1,0 +1,10 @@
+@import '@screenly/edge-apps/styles/calendar-app';
+
+/*
+ * The layout keeps a 16:9 canvas, so screens of any other shape show the page
+ * behind it at the sides or top and bottom. Match the canvas instead of the
+ * library's black, so those strips are not seen as bars.
+ */
+body.layout-classic {
+  background: #f3f5f7;
+}
