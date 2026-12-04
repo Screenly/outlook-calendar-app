@@ -1,63 +1,57 @@
-import './css/style.css'
-import '@screenly/edge-apps/components'
-import type { WeeklyCalendarView } from '@screenly/edge-apps/components'
-import type { DailyCalendarView } from '@screenly/edge-apps/components'
-import type { ScheduleCalendarView } from '@screenly/edge-apps/components'
+import './css/classic.css'
+import './css/agenda.css'
+
 import {
-  getCredentials,
   getSettingWithDefault,
-  initCalendarApp,
-  initTokenRefreshLoop,
   setupErrorHandling,
-  setupTheme,
+  signalReady,
 } from '@screenly/edge-apps'
-import { fetchCalendarEventsFromMicrosoftAPI } from './events.js'
+// Side-effect import: registers <auto-scaler> and the calendar views
+import '@screenly/edge-apps/components'
+import { startAgenda } from './agenda.js'
+import { setupAccessToken } from './auth.js'
+import { startClassic } from './classic.js'
+import { DEFAULT_DISPLAY, parseDisplay, type Layout } from './display.js'
+
+/**
+ * Each layout's markup sits in its own <template>, so only the chosen one is
+ * ever rendered and only one <auto-scaler> runs.
+ */
+function mountLayout(layout: Layout): void {
+  document.body.classList.add(`layout-${layout}`)
+
+  for (const template of document.querySelectorAll<HTMLTemplateElement>(
+    'template[data-layout]',
+  )) {
+    if (template.dataset.layout === layout) {
+      template.replaceWith(template.content.cloneNode(true))
+    } else {
+      template.remove()
+    }
+  }
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupErrorHandling()
-  setupTheme()
 
-  const calendarMode = getSettingWithDefault<'daily' | 'weekly' | 'schedule'>(
-    'calendar_mode',
-    'schedule',
+  // One Display setting picks the layout and its options together
+  const display = parseDisplay(
+    getSettingWithDefault<string>('calendar_mode', DEFAULT_DISPLAY),
   )
+  const { layout } = display
+  mountLayout(layout)
+  setupAccessToken()
 
-  const scheduleEl = document.getElementById(
-    'schedule-calendar',
-  ) as ScheduleCalendarView
-  const weeklyEl = document.getElementById(
-    'weekly-calendar',
-  ) as WeeklyCalendarView
-  const dailyEl = document.getElementById('daily-calendar') as DailyCalendarView
-
-  const activeEl =
-    calendarMode === 'daily'
-      ? dailyEl
-      : calendarMode === 'weekly'
-        ? weeklyEl
-        : scheduleEl
-
-  activeEl.classList.add('active')
-
-  let accessToken: string | null =
-    getSettingWithDefault('access_token', '') || null
-
-  const refreshToken = async () => {
-    const { token } = await getCredentials()
-    accessToken = token
-  }
-
-  if (!accessToken) {
-    try {
-      await refreshToken()
-    } catch (error) {
-      console.warn('Failed to fetch initial access token:', error)
+  try {
+    if (layout === 'classic') {
+      // Signals ready itself once the first events are in
+      await startClassic(display)
+      return
     }
+    await startAgenda(display)
+  } catch (error) {
+    console.error('Failed to initialize app:', error)
   }
-  initTokenRefreshLoop(refreshToken)
 
-  await initCalendarApp(activeEl, async (timezone) => {
-    if (!accessToken) return []
-    return fetchCalendarEventsFromMicrosoftAPI(accessToken, timezone)
-  })
+  signalReady()
 })

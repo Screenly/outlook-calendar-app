@@ -1,62 +1,93 @@
-import dayjs from 'dayjs'
-import utc from 'dayjs/plugin/utc'
-import dayjsTimezone from 'dayjs/plugin/timezone'
-import {
-  getSettingWithDefault,
-  getCalendarDateRange,
-} from '@screenly/edge-apps'
 import type { CalendarEvent } from '@screenly/edge-apps'
+import { MAX_HORIZON_DAYS } from './schedule.js'
+import { toCalendarEvent, type GraphEventsResponse } from './microsoft.js'
 
-dayjs.extend(utc)
-dayjs.extend(dayjsTimezone)
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+// /calendarview defaults to 10 events a page, so ask for more and follow
+// @odata.nextLink for the rest
+const PAGE_SIZE = 100
+const MAX_PAGES = 10
 
-// The Microsoft Graph /calendarview endpoint defaults to a page size of 10,
-// which silently truncates results for busy weeks. We pass $top to ensure
-// the full date range is returned.
-const GRAPH_MAX_EVENTS = 100
+const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0/me'
 
+export class GraphApiError extends Error {
+  constructor(readonly status: number) {
+    super(
+      `Failed to fetch calendar events from Microsoft Graph API (${status})`,
+    )
+    this.name = 'GraphApiError'
+  }
+}
+
+/** The access token was rejected, so a fresh one is worth asking for. */
+export function isAuthError(error: unknown): boolean {
+  return error instanceof GraphApiError && error.status === 401
+}
+
+export interface DateRange {
+  start: Date
+  end: Date
+}
+
+/**
+ * From now until the furthest range the agenda can show. Narrowing to the
+ * selected range happens when rendering, so a tick past midnight never needs a
+ * refetch to pick up the new day.
+ */
+export function upcomingRange(): DateRange {
+  const now = Date.now()
+  return {
+    start: new Date(now),
+    end: new Date(now + MAX_HORIZON_DAYS * MS_PER_DAY),
+  }
+}
+
+function calendarViewUrl(calendarId: string, range: DateRange): string {
+  const base = calendarId
+    ? `${GRAPH_BASE_URL}/calendars/${encodeURIComponent(calendarId)}/calendarview`
+    : `${GRAPH_BASE_URL}/calendarview`
+  const params = new URLSearchParams({
+    startDateTime: range.start.toISOString(),
+    endDateTime: range.end.toISOString(),
+    $select: 'id,subject,start,end,isAllDay,isCancelled',
+    $orderby: 'start/dateTime',
+    $top: String(PAGE_SIZE),
+  })
+  return `${base}?${params}`
+}
+
+/**
+ * Every event overlapping the range, recurring ones expanded. A blank
+ * calendar ID means the account's default calendar.
+ */
 export const fetchCalendarEventsFromMicrosoftAPI = async (
   accessToken: string,
-  timezone: string,
+  timeZone: string,
+  calendarId: string,
+  range: DateRange = upcomingRange(),
 ): Promise<CalendarEvent[]> => {
-  const { startDate, endDate } = getCalendarDateRange(timezone)
-
-  const startDateTime = startDate.toISOString()
-  const endDateTime = endDate.toISOString()
-  const calendarId = getSettingWithDefault('calendar_id', '')
-  const baseUrl = calendarId
-    ? `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarview`
-    : 'https://graph.microsoft.com/v1.0/me/calendarview'
-  const apiUrl = `${baseUrl}?$select=subject,start,end,isAllDay&startDateTime=${encodeURIComponent(startDateTime)}&endDateTime=${encodeURIComponent(endDateTime)}&$orderby=start/dateTime&$top=${GRAPH_MAX_EVENTS}`
-
-  const response = await fetch(apiUrl, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch calendar events from Microsoft Graph API')
-  }
-
-  const data = await response.json()
-
-  if (!data.value) return []
-
   const events: CalendarEvent[] = []
+  let url: string | undefined = calendarViewUrl(calendarId, range)
 
-  for (const item of data.value) {
-    const isAllDay = !!item.isAllDay
-    const startTime = dayjs
-      .tz(item.start.dateTime, item.start.timeZone)
-      .toISOString()
-    const endTime = dayjs.tz(item.end.dateTime, item.end.timeZone).toISOString()
-
-    events.push({
-      id: item.id,
-      title: item.subject || 'Busy',
-      startTime,
-      endTime,
-      isAllDay,
+  for (let page = 0; url && page < MAX_PAGES; page++) {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        // Times come back in UTC rather than in each event's Windows zone
+        Prefer: 'outlook.timezone="UTC"',
+      },
     })
+
+    if (!response.ok) throw new GraphApiError(response.status)
+
+    const data: GraphEventsResponse = await response.json()
+
+    for (const item of data.value ?? []) {
+      if (item.isCancelled) continue
+      events.push(toCalendarEvent(item, timeZone))
+    }
+
+    url = data['@odata.nextLink']
   }
 
   return events
