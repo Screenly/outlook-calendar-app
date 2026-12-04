@@ -12,6 +12,9 @@ export interface GraphEvent {
   subject?: string
   isAllDay?: boolean
   isCancelled?: boolean
+  /** The zone the event was made in: IANA or Windows name */
+  originalStartTimeZone?: string
+  originalEndTimeZone?: string
   start: GraphDateTime
   end: GraphDateTime
 }
@@ -78,13 +81,46 @@ export function zonedMidnight(date: string, timeZone: string): Date {
 const HALF_DAY_MS = 12 * 60 * 60 * 1000
 
 /**
+ * Windows zone names whose offset can fall outside UTC−12 to UTC+12, where
+ * the nearest-UTC-midnight rule below picks the wrong date. Other Windows
+ * names are left to that rule, which is right for them.
+ */
+const EXTREME_WINDOWS_ZONES: Record<string, string> = {
+  'Dateline Standard Time': 'Etc/GMT+12',
+  'New Zealand Standard Time': 'Pacific/Auckland',
+  'Chatham Islands Standard Time': 'Pacific/Chatham',
+  'UTC+13': 'Etc/GMT-13',
+  'Tonga Standard Time': 'Pacific/Tongatapu',
+  'Samoa Standard Time': 'Pacific/Apia',
+  'Line Islands Standard Time': 'Pacific/Kiritimati',
+}
+
+/** An IANA zone for the zone an event was made in, if we can name one. */
+export function sourceTimeZone(name: string | undefined): string | undefined {
+  if (!name) return undefined
+  if (Object.hasOwn(EXTREME_WINDOWS_ZONES, name)) {
+    return EXTREME_WINDOWS_ZONES[name]
+  }
+  return isKnownTimeZone(name) ? name : undefined
+}
+
+/**
  * The date an all-day event's boundary belongs to. Graph gives it as midnight
  * in the zone the event was made in, converted to the zone we asked for
  * (UTC): an event made in Tokyo on the 20th starts at 15:00Z on the 19th.
- * Every real offset is within 12 hours of UTC midnight (bar UTC+13 and +14),
- * so the nearest UTC midnight is the date the organiser meant.
+ *
+ * With that zone known, the date is read there. Otherwise the nearest UTC
+ * midnight is used, which is right for every offset from UTC−11 to UTC+12.
  */
-export function allDayDate(instant: Date): string {
+export function allDayDate(instant: Date, sourceZone?: string): string {
+  if (sourceZone) {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: sourceZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(instant)
+  }
   return new Date(instant.getTime() + HALF_DAY_MS).toISOString().slice(0, 10)
 }
 
@@ -112,14 +148,16 @@ function graphInstant(time: GraphDateTime): Date {
 
 function toInstant(
   time: GraphDateTime,
-  isAllDay: boolean,
   screenTimeZone: string,
+  allDaySourceZone: string | false,
 ): Date {
   const instant = graphInstant(time)
+  if (allDaySourceZone === false) return instant
 
   // All-day events are dates, not instants: they start at midnight wherever
   // the screen is
-  return isAllDay ? zonedMidnight(allDayDate(instant), screenTimeZone) : instant
+  const date = allDayDate(instant, sourceTimeZone(allDaySourceZone))
+  return zonedMidnight(date, screenTimeZone)
 }
 
 export function toCalendarEvent(
@@ -130,8 +168,17 @@ export function toCalendarEvent(
   return {
     id: item.id,
     title: item.subject || 'Busy',
-    startTime: toInstant(item.start, isAllDay, screenTimeZone).toISOString(),
-    endTime: toInstant(item.end, isAllDay, screenTimeZone).toISOString(),
+    startTime: toInstant(
+      item.start,
+      screenTimeZone,
+      isAllDay && (item.originalStartTimeZone ?? ''),
+    ).toISOString(),
+    endTime: toInstant(
+      item.end,
+      screenTimeZone,
+      isAllDay &&
+        (item.originalEndTimeZone ?? item.originalStartTimeZone ?? ''),
+    ).toISOString(),
     isAllDay,
   }
 }

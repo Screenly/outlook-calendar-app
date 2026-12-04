@@ -50,7 +50,8 @@ function calendarViewUrl(calendarId: string, range: DateRange): string {
   const params = new URLSearchParams({
     startDateTime: range.start.toISOString(),
     endDateTime: range.end.toISOString(),
-    $select: 'id,subject,start,end,isAllDay,isCancelled',
+    $select:
+      'id,subject,start,end,isAllDay,isCancelled,originalStartTimeZone,originalEndTimeZone',
     $orderby: 'start/dateTime',
     $top: String(PAGE_SIZE),
   })

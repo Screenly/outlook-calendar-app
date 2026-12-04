@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   allDayDate,
+  sourceTimeZone,
   toCalendarEvent,
   zonedMidnight,
   zonedTime,
@@ -32,9 +33,35 @@ describe('allDayDate', () => {
     ['2025-02-20T05:00:00Z', '2025-02-20'], // New York
     ['2025-02-20T10:00:00Z', '2025-02-20'], // Honolulu
     ['2025-02-19T15:00:00Z', '2025-02-20'], // Tokyo
-    ['2025-02-19T12:00:00Z', '2025-02-20'], // Auckland
-  ])('%s is %s', (instant, date) => {
+    ['2025-02-19T12:00:00Z', '2025-02-20'], // Fiji, UTC+12
+  ])('%s is %s with no source zone', (instant, date) => {
     expect(allDayDate(new Date(instant))).toBe(date)
+  })
+
+  test.each([
+    ['2025-02-19T11:00:00Z', 'Pacific/Auckland'], // UTC+13 in summer
+    ['2025-02-19T10:00:00Z', 'Pacific/Kiritimati'], // UTC+14
+    ['2025-02-20T12:00:00Z', 'Etc/GMT+12'], // UTC−12
+  ])('%s in %s reads the date in that zone', (instant, zone) => {
+    expect(allDayDate(new Date(instant), zone)).toBe('2025-02-20')
+  })
+})
+
+describe('sourceTimeZone', () => {
+  test('keeps IANA names and maps the extreme Windows ones', () => {
+    expect(sourceTimeZone('Asia/Tokyo')).toBe('Asia/Tokyo')
+    expect(sourceTimeZone('New Zealand Standard Time')).toBe('Pacific/Auckland')
+    expect(sourceTimeZone('Line Islands Standard Time')).toBe(
+      'Pacific/Kiritimati',
+    )
+    expect(sourceTimeZone('Dateline Standard Time')).toBe('Etc/GMT+12')
+  })
+
+  test('leaves other Windows names and blanks to the fallback', () => {
+    expect(sourceTimeZone('Tokyo Standard Time')).toBeUndefined()
+    expect(sourceTimeZone('')).toBeUndefined()
+    expect(sourceTimeZone(undefined)).toBeUndefined()
+    expect(sourceTimeZone('constructor')).toBeUndefined()
   })
 })
 
@@ -139,6 +166,22 @@ describe('toCalendarEvent all-day events', () => {
 })
 
 describe('toCalendarEvent time zones', () => {
+  test('keeps the date of an all-day event made in New Zealand in summer', () => {
+    // Auckland is UTC+13 in February: the 20th starts at 11:00Z on the 19th
+    const event = toCalendarEvent(
+      {
+        isAllDay: true,
+        originalStartTimeZone: 'New Zealand Standard Time',
+        originalEndTimeZone: 'New Zealand Standard Time',
+        start: { dateTime: '2025-02-19T11:00:00.0000000', timeZone: 'UTC' },
+        end: { dateTime: '2025-02-20T11:00:00.0000000', timeZone: 'UTC' },
+      },
+      'America/New_York',
+    )
+    expect(event.startTime).toBe('2025-02-20T05:00:00.000Z')
+    expect(event.endTime).toBe('2025-02-21T05:00:00.000Z')
+  })
+
   test('rejects a zone Intl cannot read instead of guessing', () => {
     expect(() =>
       toCalendarEvent(
