@@ -142,8 +142,11 @@ body.layout-agenda auto-scaler {
 
 .agenda-next-title {
   display: -webkit-box;
-  overflow: visible;
+  /* Hidden so the clamp really stops at its line limit; the bottom padding
+     keeps the last line's descenders inside the clipped box */
+  overflow: hidden;
   margin: 0;
+  padding-bottom: 0.12em;
   font-size: 7rem;
   font-weight: 600;
   line-height: 1.12;

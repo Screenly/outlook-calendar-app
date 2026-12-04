@@ -8,6 +8,7 @@ import {
   getTitleSizeClass,
   groupByDay,
   isOngoing,
+  nextDayKey,
   selectUpcoming,
   toScheduleEvent,
   type ScheduleEvent,
@@ -287,6 +288,22 @@ describe('formatDayLabel', () => {
     expect(formatDayLabel(tomorrow, NOW, LOCALE, TIMEZONE)).toBe('tomorrow')
   })
 
+  test('names tomorrow late on the night before clocks go forward', () => {
+    // Sat 28 Mar 2026, 11:30 PM in London; clocks go forward that night
+    const now = new Date('2026-03-28T23:30:00Z')
+    const sunday = new Date('2026-03-29T09:00:00Z')
+
+    expect(formatDayLabel(sunday, now, LOCALE, TIMEZONE)).toBe('tomorrow')
+  })
+
+  test('names tomorrow just after midnight on the day clocks go back', () => {
+    // Sun 25 Oct 2026, 12:30 AM BST; clocks go back later that night
+    const now = new Date('2026-10-24T23:30:00Z')
+    const monday = new Date('2026-10-26T09:00:00Z')
+
+    expect(formatDayLabel(monday, now, LOCALE, TIMEZONE)).toBe('tomorrow')
+  })
+
   test('spells out any other day', () => {
     const later = new Date('2026-08-18T09:00:00Z')
 
@@ -366,5 +383,14 @@ describe('events that began on an earlier day', () => {
     expect(formatEventTime(evening, 'en-US', TIMEZONE)).toMatch(
       /^10:00\sPM – 12:00\sAM$/,
     )
+  })
+})
+
+describe('nextDayKey', () => {
+  test('rolls over months and years', () => {
+    expect(nextDayKey('2026-08-12')).toBe('2026-08-13')
+    expect(nextDayKey('2026-02-28')).toBe('2026-03-01')
+    expect(nextDayKey('2028-02-28')).toBe('2028-02-29')
+    expect(nextDayKey('2026-12-31')).toBe('2027-01-01')
   })
 })

@@ -4,9 +4,10 @@ import { toCalendarEvent, type GraphEventsResponse } from './microsoft.js'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 // /calendarview defaults to 10 events a page, so ask for more and follow
-// @odata.nextLink for the rest
+// @odata.nextLink for the rest. The page cap only guards against a link that
+// never ends: 10,000 events is far beyond what one screen can show.
 const PAGE_SIZE = 100
-const MAX_PAGES = 10
+const MAX_PAGES = 100
 
 const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0/me'
 
@@ -88,6 +89,12 @@ export const fetchCalendarEventsFromMicrosoftAPI = async (
     }
 
     url = data['@odata.nextLink']
+  }
+
+  if (url) {
+    console.warn(
+      `Stopped after ${MAX_PAGES} pages of Graph results; later events are missing`,
+    )
   }
 
   return events

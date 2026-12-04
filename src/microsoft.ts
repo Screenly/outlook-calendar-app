@@ -38,6 +38,19 @@ function wallClockParts(instant: Date, timeZone: string) {
   )
 }
 
+function offsetAt(instant: Date, timeZone: string): number {
+  const parts = wallClockParts(instant, timeZone)
+  const shown = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  )
+  return shown - instant.getTime()
+}
+
 /**
  * The instant a wall-clock time (`YYYY-MM-DDTHH:mm:ss`) falls on in a
  * timezone. Graph's values carry no offset, so they cannot be passed to
@@ -47,17 +60,10 @@ export function zonedTime(wallClock: string, timeZone: string): Date {
   const asUtc = new Date(`${wallClock.slice(0, 19)}Z`)
   if (timeZone === 'UTC') return asUtc
 
-  const parts = wallClockParts(asUtc, timeZone)
-  const shown = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second,
-  )
-  const offset = shown - asUtc.getTime()
-  return new Date(asUtc.getTime() - offset)
+  // The offset is first read at a guess that can sit on the other side of a
+  // DST change from the real instant, so read it again at the first answer
+  const guess = asUtc.getTime() - offsetAt(asUtc, timeZone)
+  return new Date(asUtc.getTime() - offsetAt(new Date(guess), timeZone))
 }
 
 /**
@@ -69,6 +75,19 @@ export function zonedMidnight(date: string, timeZone: string): Date {
   return zonedTime(`${date}T00:00:00`, timeZone)
 }
 
+const HALF_DAY_MS = 12 * 60 * 60 * 1000
+
+/**
+ * The date an all-day event's boundary belongs to. Graph gives it as midnight
+ * in the zone the event was made in, converted to the zone we asked for
+ * (UTC): an event made in Tokyo on the 20th starts at 15:00Z on the 19th.
+ * Every real offset is within 12 hours of UTC midnight (bar UTC+13 and +14),
+ * so the nearest UTC midnight is the date the organiser meant.
+ */
+export function allDayDate(instant: Date): string {
+  return new Date(instant.getTime() + HALF_DAY_MS).toISOString().slice(0, 10)
+}
+
 function isKnownTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone })
@@ -78,20 +97,29 @@ function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
+/** The instant Graph means, in whatever zone it labelled the value with. */
+function graphInstant(time: GraphDateTime): Date {
+  const zone = time.timeZone || 'UTC'
+  if (zone === 'UTC' || isKnownTimeZone(zone)) {
+    return zonedTime(time.dateTime, zone)
+  }
+
+  // We send Prefer: outlook.timezone="UTC", and Graph's default is UTC too,
+  // so a Windows zone name ("Eastern Standard Time") should never come back.
+  // Intl cannot read one, so fail loudly rather than show shifted times.
+  throw new Error(`Unsupported time zone from Microsoft Graph: ${zone}`)
+}
+
 function toInstant(
   time: GraphDateTime,
   isAllDay: boolean,
   screenTimeZone: string,
 ): Date {
-  // All-day events are dates, not instants: they start at midnight wherever
-  // the screen is, whatever zone Graph labels them with
-  if (isAllDay) return zonedMidnight(time.dateTime.slice(0, 10), screenTimeZone)
+  const instant = graphInstant(time)
 
-  // Graph may name a Windows zone ("Eastern Standard Time") if the
-  // Prefer header is ignored; Intl cannot read those, so fall back to UTC
-  const zone =
-    time.timeZone && isKnownTimeZone(time.timeZone) ? time.timeZone : 'UTC'
-  return zonedTime(time.dateTime, zone)
+  // All-day events are dates, not instants: they start at midnight wherever
+  // the screen is
+  return isAllDay ? zonedMidnight(allDayDate(instant), screenTimeZone) : instant
 }
 
 export function toCalendarEvent(

@@ -67,6 +67,15 @@ export function getDayKey(date: Date, timeZone: string): string {
   }).format(date)
 }
 
+/**
+ * The calendar day after a day key. Done on the date itself, because adding
+ * 24 hours to an instant can skip or repeat a local day around a DST change.
+ */
+export function nextDayKey(dayKey: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+}
+
 export function isOngoing(event: ScheduleEvent, now: Date): boolean {
   return event.start.getTime() <= now.getTime() && event.end > now
 }
@@ -224,10 +233,10 @@ export function formatDayLabel(
 ): string {
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const dayKey = getDayKey(date, timeZone)
-  const tomorrow = new Date(now.getTime() + MS_PER_DAY)
+  const todayKey = getDayKey(now, timeZone)
 
-  if (dayKey === getDayKey(now, timeZone)) return relative.format(0, 'day')
-  if (dayKey === getDayKey(tomorrow, timeZone)) return relative.format(1, 'day')
+  if (dayKey === todayKey) return relative.format(0, 'day')
+  if (dayKey === nextDayKey(todayKey)) return relative.format(1, 'day')
 
   return new Intl.DateTimeFormat(locale, {
     timeZone,

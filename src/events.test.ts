@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from 'bun:test'
 import {
   fetchCalendarEventsFromMicrosoftAPI,
   GraphApiError,
@@ -103,6 +111,23 @@ describe('fetchCalendarEventsFromMicrosoftAPI', () => {
 })
 
 describe('fetchCalendarEventsFromMicrosoftAPI responses', () => {
+  test('warns when it stops at the page cap', async () => {
+    const nextLink = 'https://graph.microsoft.com/v1.0/me/calendarview?$skip=1'
+    globalThis.fetch = mock(async () =>
+      jsonResponse({
+        value: [timed('A', '2025-02-20T14:00:00', '2025-02-20T15:00:00')],
+        '@odata.nextLink': nextLink,
+      }),
+    ) as unknown as typeof fetch
+    const warn = spyOn(console, 'warn').mockImplementation(() => {})
+
+    const events = await fetchCalendarEventsFromMicrosoftAPI('t', TIMEZONE, '')
+
+    expect(events).toHaveLength(100)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
   test('skips cancelled events and handles a response with no value', async () => {
     mockFetch(
       jsonResponse({

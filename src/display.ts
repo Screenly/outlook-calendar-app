@@ -30,5 +30,8 @@ const DISPLAYS: Record<string, Display> = {
 }
 
 export function parseDisplay(value: string | undefined): Display {
-  return DISPLAYS[value ?? ''] ?? DISPLAYS[DEFAULT_DISPLAY]
+  // Own keys only, so a value like 'constructor' falls back too
+  return value && Object.hasOwn(DISPLAYS, value)
+    ? DISPLAYS[value]
+    : DISPLAYS[DEFAULT_DISPLAY]
 }

@@ -28,4 +28,11 @@ describe('parseDisplay', () => {
     expect(parseDisplay('')).toEqual(agenda)
     expect(parseDisplay(undefined)).toEqual(agenda)
   })
+
+  test('falls back for keys inherited from Object', () => {
+    const agenda = { layout: 'agenda', range: 'schedule', nextEventOnly: false }
+    expect(parseDisplay('constructor')).toEqual(agenda)
+    expect(parseDisplay('__proto__')).toEqual(agenda)
+    expect(parseDisplay('toString')).toEqual(agenda)
+  })
 })
