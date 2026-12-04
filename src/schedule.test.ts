@@ -9,6 +9,7 @@ import {
   groupByDay,
   isOngoing,
   nextDayKey,
+  pickNext,
   selectUpcoming,
   toScheduleEvent,
   type ScheduleEvent,
@@ -392,5 +393,37 @@ describe('nextDayKey', () => {
     expect(nextDayKey('2026-02-28')).toBe('2026-03-01')
     expect(nextDayKey('2028-02-28')).toBe('2028-02-29')
     expect(nextDayKey('2026-12-31')).toBe('2027-01-01')
+  })
+})
+
+describe('pickNext', () => {
+  const at = (title: string, start: string, end: string, isAllDay = false) => ({
+    title,
+    start: new Date(start),
+    end: new Date(end),
+    isAllDay,
+  })
+  const holiday = at(
+    'Holiday',
+    '2026-08-12T00:00:00Z',
+    '2026-08-13T00:00:00Z',
+    true,
+  )
+  const meeting = at('Meeting', '2026-08-12T11:00:00Z', '2026-08-12T13:00:00Z')
+  const lunch = at('Lunch', '2026-08-12T13:00:00Z', '2026-08-12T14:00:00Z')
+
+  test('features the first timed event ahead of an all-day one', () => {
+    expect(pickNext([holiday, meeting, lunch])).toEqual({
+      next: meeting,
+      later: [holiday, lunch],
+    })
+  })
+
+  test('features an all-day event when nothing timed is left', () => {
+    expect(pickNext([holiday])).toEqual({ next: holiday, later: [] })
+  })
+
+  test('has nothing to feature for an empty list', () => {
+    expect(pickNext([])).toEqual({ next: undefined, later: [] })
   })
 })

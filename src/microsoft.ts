@@ -1,4 +1,8 @@
 import type { CalendarEvent } from '@screenly/edge-apps'
+import { getDayKey } from './schedule.js'
+
+const MS_PER_MINUTE = 60 * 1000
+const MS_PER_HOUR = 60 * MS_PER_MINUTE
 
 interface GraphDateTime {
   /** Wall-clock time without an offset, e.g. `2025-02-20T09:00:00.0000000` */
@@ -70,12 +74,28 @@ export function zonedTime(wallClock: string, timeZone: string): Date {
 }
 
 /**
- * Midnight at the start of an all-day date (`YYYY-MM-DD`) in the screen's
+ * The first moment of an all-day date (`YYYY-MM-DD`) in the screen's
  * timezone. Reading it as UTC midnight would put it on the previous day
  * anywhere west of UTC and file the event under that day.
  */
 export function zonedMidnight(date: string, timeZone: string): Date {
-  return zonedTime(`${date}T00:00:00`, timeZone)
+  let start = zonedTime(`${date}T00:00:00`, timeZone).getTime()
+
+  // Where the clocks jump forward at midnight (e.g. America/Santiago),
+  // midnight never happens and the day starts at the jump: find it to the
+  // minute
+  if (getDayKey(new Date(start), timeZone) !== date) {
+    let before = start
+    let after = start + 3 * MS_PER_HOUR
+    while (after - before > MS_PER_MINUTE) {
+      const middle = before + Math.floor((after - before) / 2)
+      if (getDayKey(new Date(middle), timeZone) === date) after = middle
+      else before = middle
+    }
+    start = after - (after % MS_PER_MINUTE)
+  }
+
+  return new Date(start)
 }
 
 const HALF_DAY_MS = 12 * 60 * 60 * 1000

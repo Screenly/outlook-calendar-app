@@ -142,6 +142,27 @@ export function selectUpcoming(
     .map(({ event }) => event)
 }
 
+/**
+ * Splits upcoming events into the one to feature and the rest. A timed event
+ * is featured ahead of an all-day one: on a room panel, the meeting going on
+ * now matters more than a holiday or reminder that runs all day. All-day
+ * events stay in the list under their day, and are featured only when no
+ * timed event is left.
+ */
+export function pickNext(upcoming: ScheduleEvent[]): {
+  next: ScheduleEvent | undefined
+  later: ScheduleEvent[]
+} {
+  const index = Math.max(
+    upcoming.findIndex((event) => !event.isAllDay),
+    0,
+  )
+  return {
+    next: upcoming[index],
+    later: upcoming.filter((_, i) => i !== index),
+  }
+}
+
 export function groupByDay(
   events: ScheduleEvent[],
   timeZone: string,

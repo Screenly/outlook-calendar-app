@@ -27,6 +27,43 @@ describe('zonedMidnight', () => {
   })
 })
 
+describe('zonedMidnight across clock changes at midnight', () => {
+  test('uses the offset in force at local midnight, not at UTC midnight', () => {
+    // Santiago falls back at 00:00 on 5 Apr 2026; midnight that day is -04:00
+    expect(zonedMidnight('2026-04-05', 'America/Santiago').toISOString()).toBe(
+      '2026-04-05T04:00:00.000Z',
+    )
+  })
+
+  test('starts the day at the jump when midnight is skipped', () => {
+    // Santiago jumps from 00:00 to 01:00 on 6 Sep 2026
+    expect(zonedMidnight('2026-09-06', 'America/Santiago').toISOString()).toBe(
+      '2026-09-06T04:00:00.000Z',
+    )
+  })
+
+  test('is still midnight on the days either side', () => {
+    expect(zonedMidnight('2026-04-04', 'America/Santiago').toISOString()).toBe(
+      '2026-04-04T03:00:00.000Z',
+    )
+    expect(zonedMidnight('2026-09-07', 'America/Santiago').toISOString()).toBe(
+      '2026-09-07T03:00:00.000Z',
+    )
+  })
+
+  test('is right for whole and half-hour zones far from UTC', () => {
+    expect(zonedMidnight('2026-03-29', 'Asia/Kolkata').toISOString()).toBe(
+      '2026-03-28T18:30:00.000Z',
+    )
+    expect(
+      zonedMidnight('2026-04-05', 'Pacific/Kiritimati').toISOString(),
+    ).toBe('2026-04-04T10:00:00.000Z')
+    expect(zonedMidnight('2026-04-05', 'Pacific/Pago_Pago').toISOString()).toBe(
+      '2026-04-05T11:00:00.000Z',
+    )
+  })
+})
+
 describe('allDayDate', () => {
   test.each([
     ['2025-02-20T00:00:00Z', '2025-02-20'], // UTC
