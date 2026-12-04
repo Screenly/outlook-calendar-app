@@ -58,13 +58,22 @@ export function toScheduleEvent(event: CalendarEvent): ScheduleEvent {
  * `en-CA` is used because it is the one common locale that formats dates in
  * that order, which makes the key sortable as a string.
  */
+const dayKeyFormatters = new Map<string, Intl.DateTimeFormat>()
+
 export function getDayKey(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date)
+  // Building a formatter is slow and this runs for every event on every
+  // render, so keep one per timezone
+  let formatter = dayKeyFormatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    dayKeyFormatters.set(timeZone, formatter)
+  }
+  return formatter.format(date)
 }
 
 /**
@@ -115,18 +124,22 @@ export function selectUpcoming(
   range: TimeRange,
   timeZone: string,
 ): ScheduleEvent[] {
+  // Each day key is worked out once, not twice per comparison while sorting
   return events
     .filter((event) => event.end > now)
     .filter((event) => isWithinRange(event, now, range, timeZone))
+    .map((event) => ({
+      event,
+      day: getDayKey(displayStart(event, now), timeZone),
+    }))
     .sort((a, b) => {
-      const dayComparison = getDayKey(
-        displayStart(a, now),
-        timeZone,
-      ).localeCompare(getDayKey(displayStart(b, now), timeZone))
-      if (dayComparison !== 0) return dayComparison
-      if (a.isAllDay !== b.isAllDay) return a.isAllDay ? -1 : 1
-      return a.start.getTime() - b.start.getTime()
+      if (a.day !== b.day) return a.day < b.day ? -1 : 1
+      if (a.event.isAllDay !== b.event.isAllDay) {
+        return a.event.isAllDay ? -1 : 1
+      }
+      return a.event.start.getTime() - b.event.start.getTime()
     })
+    .map(({ event }) => event)
 }
 
 export function groupByDay(
