@@ -4,6 +4,7 @@ import './css/agenda.css'
 import {
   getSettingWithDefault,
   setupErrorHandling,
+  setupSentry,
   signalReady,
 } from '@screenly/edge-apps'
 // Side-effect import: registers <auto-scaler> and the calendar views
@@ -32,6 +33,7 @@ function mountLayout(layout: Layout): void {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  setupSentry('outlook-calendar-app')
   setupErrorHandling()
 
   // One Display setting picks the layout and its options together
