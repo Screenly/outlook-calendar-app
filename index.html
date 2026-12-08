@@ -7,31 +7,63 @@
     <script src="screenly.js?version=1"></script>
   </head>
   <body>
-    <auto-scaler
-      reference-width="1920"
-      reference-height="1080"
-      orientation="auto"
-      padding="0"
-      center-content
-    >
-      <div id="app">
-        <app-header class="header" show-date></app-header>
-        <main class="content">
-          <schedule-calendar-view
-            id="schedule-calendar"
-            class="calendar-view"
-          ></schedule-calendar-view>
-          <weekly-calendar-view
-            id="weekly-calendar"
-            class="calendar-view"
-          ></weekly-calendar-view>
-          <daily-calendar-view
-            id="daily-calendar"
-            class="calendar-view"
-          ></daily-calendar-view>
-        </main>
-      </div>
-    </auto-scaler>
+    <template data-layout="agenda">
+      <auto-scaler
+        reference-width="1920"
+        reference-height="1080"
+        orientation="auto"
+      >
+        <div class="agenda">
+          <header class="agenda-header">
+            <p class="agenda-date" data-date>--</p>
+            <div class="agenda-brand">
+              <span class="agenda-clock" data-clock>--:--</span>
+              <img class="agenda-logo" alt="" data-logo />
+            </div>
+          </header>
+
+          <div class="agenda-body">
+            <section class="agenda-next" data-next>
+              <p class="agenda-next-when" data-next-when></p>
+              <p class="agenda-next-time" data-next-time></p>
+              <h1 class="agenda-next-title" data-next-title></h1>
+            </section>
+
+            <section class="agenda-later" data-later></section>
+          </div>
+
+          <p class="agenda-status" data-status></p>
+        </div>
+      </auto-scaler>
+    </template>
+
+    <template data-layout="classic">
+      <auto-scaler
+        reference-width="1920"
+        reference-height="1080"
+        orientation="auto"
+        padding="0"
+        center-content
+      >
+        <div id="app">
+          <app-header class="header" show-date></app-header>
+          <main class="content">
+            <schedule-calendar-view
+              id="schedule-calendar"
+              class="calendar-view"
+            ></schedule-calendar-view>
+            <weekly-calendar-view
+              id="weekly-calendar"
+              class="calendar-view"
+            ></weekly-calendar-view>
+            <daily-calendar-view
+              id="daily-calendar"
+              class="calendar-view"
+            ></daily-calendar-view>
+          </main>
+        </div>
+      </auto-scaler>
+    </template>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

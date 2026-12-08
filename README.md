@@ -2,7 +2,29 @@
 
 # Screenly Outlook Calendar App
 
-![Outlook Calendar App Preview](/screenshots/daily-1920x1080.webp)
+![Outlook Calendar App Preview](/screenshots/schedule-1920x1080.webp)
+
+## Layouts
+
+There are two designs, chosen with the **Display** setting (`calendar_mode`).
+
+### Modern (default)
+
+The current or next event large, with what comes after it grouped by day. **Modern – next event only** fills the screen with just the current or next event, for a panel outside a meeting room.
+
+| Landscape                                                 | Portrait                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------- |
+| ![Modern landscape](/screenshots/schedule-1920x1080.webp) | ![Modern portrait](/screenshots/schedule-1080x1920.webp) |
+
+### Classic
+
+The original calendar view: a schedule list or a daily or weekly grid.
+
+| View     | Landscape                                                                   | Portrait                                                                   |
+| -------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Schedule | ![Classic schedule landscape](/screenshots/classic-schedule-1920x1080.webp) | ![Classic schedule portrait](/screenshots/classic-schedule-1080x1920.webp) |
+| Weekly   | ![Classic weekly landscape](/screenshots/classic-weekly-1920x1080.webp)     | ![Classic weekly portrait](/screenshots/classic-weekly-1080x1920.webp)     |
+| Daily    | ![Classic daily landscape](/screenshots/classic-daily-1920x1080.webp)       | ![Classic daily portrait](/screenshots/classic-daily-1080x1920.webp)       |
 
 ## Getting Started
 
@@ -40,15 +62,15 @@ gh release create v26.10.0 --verify-tag --generate-notes --title v26.10.0
 
 The app accepts the following settings via `screenly.yml`:
 
-| Setting             | Description                                                                                                                                | Type     | Default    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------- |
-| `access_token`      | OAuth access token for Microsoft Graph API. For testing only — in production, tokens are fetched dynamically via the Screenly integration. | optional | -          |
-| `calendar_id`       | Outlook Calendar ID to display events from. Leave blank to use the default calendar.                                                       | optional | -          |
-| `calendar_mode`     | View mode: `schedule`, `weekly`, or `daily`                                                                                                | optional | `schedule` |
-| `override_locale`   | Override the default locale (e.g. `fr`, `de`)                                                                                              | optional | `en`       |
-| `override_timezone` | Override the default timezone (e.g. `America/New_York`). Defaults to the system timezone if left blank                                     | optional | -          |
-| `display_errors`    | Display errors on screen for debugging purposes                                                                                            | optional | `false`    |
-| `sentry_dsn`        | Sentry DSN for error tracking and monitoring                                                                                               | optional | -          |
+| Setting             | Description                                                                                                                                                                                        | Type     | Default  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------- |
+| `access_token`      | OAuth access token for Microsoft Graph API. For testing only — in production, tokens are fetched dynamically via the Screenly integration.                                                         | optional | -        |
+| `calendar_id`       | Outlook Calendar ID to display events from. Leave blank to use the default calendar.                                                                                                               | optional | -        |
+| `calendar_mode`     | **Display**: `agenda` (Modern – next 30 days), `agenda_weekly` (next 7 days), `agenda_daily` (today only), `agenda_next` (next event only), or `schedule`, `weekly`, `daily` for the Classic views | optional | `agenda` |
+| `override_locale`   | Override the default locale (e.g. `fr`, `de`)                                                                                                                                                      | optional | `en`     |
+| `override_timezone` | Override the default timezone (e.g. `America/New_York`). Defaults to the system timezone if left blank                                                                                             | optional | -        |
+| `display_errors`    | Display errors on screen for debugging purposes                                                                                                                                                    | optional | `false`  |
+| `sentry_dsn`        | Sentry DSN for error tracking and monitoring                                                                                                                                                       | optional | -        |
 
 ## Development
 
@@ -62,7 +84,8 @@ Update `mock-data.yml` with your `screenly_app_auth_token` and set `screenly_oau
 ## Testing
 
 ```bash
-bun test
+bun run test     # Unit tests
+bun run build && npx playwright test -c node_modules/@screenly/edge-apps/configs/playwright.js e2e/app.spec.ts   # Behaviour tests against the production build
 ```
 
 ## Screenshots

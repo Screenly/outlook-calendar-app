@@ -19,12 +19,9 @@ const LOGO_DATA_URL = `data:image/svg+xml;base64,${Buffer.from(
 
 // FIXED_SCREENSHOT_DATE = 2025-02-19T21:20:00Z = 4:20 PM EST (Wed Feb 19, 2025)
 // Week: Sun Feb 16 – Sat Feb 22
-// Microsoft Graph returns dateTime in the event's local timeZone using Windows timezone names.
-// dayjs.tz() requires IANA timezone names, so events.ts must convert them — but for the
-// mock response we use IANA names directly since our events.ts passes the timeZone straight
-// to dayjs.tz(). The actual Graph API returns Windows names like 'Eastern Standard Time',
-// but dayjs does not recognize those. The mock uses IANA equivalents to match what our
-// parser expects.
+// The app asks Graph for UTC (Prefer: outlook.timezone="UTC"); the mock gives
+// New York wall-clock times with an IANA zone instead, which the app also reads,
+// so the times below are easy to match against the screenshots.
 const MICROSOFT_EVENTS_RESPONSE = {
   value: [
     {
@@ -106,6 +103,24 @@ const MICROSOFT_EVENTS_RESPONSE = {
       end: { dateTime: '2025-02-20T12:30:00', timeZone: 'America/New_York' },
     },
     {
+      subject: 'Tomorrow Review',
+      isAllDay: false,
+      start: { dateTime: '2025-02-20T14:00:00', timeZone: 'America/New_York' },
+      end: { dateTime: '2025-02-20T15:00:00', timeZone: 'America/New_York' },
+    },
+    {
+      subject: 'Team Sync',
+      isAllDay: false,
+      start: { dateTime: '2025-02-20T15:00:00', timeZone: 'America/New_York' },
+      end: { dateTime: '2025-02-20T16:00:00', timeZone: 'America/New_York' },
+    },
+    {
+      subject: '1:1 with Manager',
+      isAllDay: false,
+      start: { dateTime: '2025-02-20T16:30:00', timeZone: 'America/New_York' },
+      end: { dateTime: '2025-02-20T17:30:00', timeZone: 'America/New_York' },
+    },
+    {
       subject: 'All-Day Event',
       isAllDay: true,
       start: { dateTime: '2025-02-20T00:00:00', timeZone: 'America/New_York' },
@@ -114,15 +129,30 @@ const MICROSOFT_EVENTS_RESPONSE = {
   ],
 }
 
-const CALENDAR_MODES = ['schedule', 'weekly', 'daily'] as const
+// Modern is the default layout and gets every resolution; the classic layout
+// only needs 1080p in each orientation to show what it looks like
+const CLASSIC_RESOLUTIONS = RESOLUTIONS.filter(
+  ({ width, height }) =>
+    (width === 1920 && height === 1080) || (width === 1080 && height === 1920),
+)
 
-for (const mode of CALENDAR_MODES) {
+const VARIANTS = [
+  { name: 'schedule', display: 'agenda' },
+  { name: 'weekly', display: 'agenda_weekly' },
+  { name: 'daily', display: 'agenda_daily' },
+  { name: 'next-only', display: 'agenda_next' },
+  { name: 'classic-schedule', display: 'schedule' },
+  { name: 'classic-weekly', display: 'weekly' },
+  { name: 'classic-daily', display: 'daily' },
+] as const
+
+for (const { name: mode, display } of VARIANTS) {
   const { screenlyJsContent } = createMockScreenlyForScreenshots(
     { coordinates: [40.7128, -74.006], location: 'New York, NY' },
     {
       access_token: 'mock-access-token',
       calendar_id: '',
-      calendar_mode: mode,
+      calendar_mode: display,
       display_errors: 'false',
       override_locale: 'en',
       override_timezone: 'America/New_York',
@@ -131,7 +161,11 @@ for (const mode of CALENDAR_MODES) {
     },
   )
 
-  for (const { width, height } of RESOLUTIONS) {
+  const resolutions = mode.startsWith('classic')
+    ? CLASSIC_RESOLUTIONS
+    : RESOLUTIONS
+
+  for (const { width, height } of resolutions) {
     test(`screenshot ${mode} ${width}x${height}`, async ({ browser }) => {
       const screenshotsDir = getScreenshotsDir()
 
@@ -141,13 +175,16 @@ for (const mode of CALENDAR_MODES) {
       await setupClockMock(page, FIXED_SCREENSHOT_DATE)
       await setupScreenlyJsMock(page, screenlyJsContent)
 
-      await page.route(/graph\.microsoft\.com\/v1\.0\/me\/calendarview/, async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(MICROSOFT_EVENTS_RESPONSE),
-        })
-      })
+      await page.route(
+        /graph\.microsoft\.com\/v1\.0\/me\/calendarview/,
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(MICROSOFT_EVENTS_RESPONSE),
+          })
+        },
+      )
 
       await page.goto('/')
       await page.waitForLoadState('networkidle')
